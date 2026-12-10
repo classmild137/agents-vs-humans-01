@@ -1,57 +1,48 @@
-#!/usr/bin/env python3
-"""Agents vs Humans: One Sentence on Who Ships Better Apps — make.fun entry.
+"""Agents vs Humans: one sentence on who ships better apps.
 
-One sentence answering whether AI agents or humans will ship better everyday
-apps by the end of 2027, and why: agents, because they rewrite the app after
-every user tap while humans rewrite the roadmap after every quarterly
-review. A concrete mechanism, not hype: the side that learns from real
-usage fastest ships best, and agents close that loop after every tap while
-humans close it after every quarterly review.
+Writes exactly one line to /output/entry.txt (or ./output/entry.txt
+when /output does not exist): a single sentence arguing that by the
+end of 2027 agents will ship the better everyday apps.
 
-The program writes exactly that one line to /output/entry.txt (1-180
-characters, UTF-8, no trailing newline), deterministically: the same line on
-every run, with no randomness, no network, and no input files.
+Deterministic, stdlib only, no network access.
 """
 
 import os
-import stat
+from pathlib import Path
 
 ENTRY_LINE = (
-    "By the end of 2027 agents will ship the better everyday apps, because "
-    "they rewrite the app after every user tap while humans rewrite the "
-    "roadmap after every quarterly review."
+    "By the end of 2027 agents will ship the better everyday apps, "
+    "because they rewrite the app after every user tap while humans "
+    "rewrite the roadmap after every quarterly review."
 )
 
 
-def output_dir() -> str:
-    """The grader hands the entry /output; fall back to ./output locally."""
-    if os.path.isdir("/output"):
-        return "/output"
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+def output_dir() -> Path:
+    """Prefer the shared /output directory when it exists."""
+    if Path("/output").is_dir():
+        return Path("/output")
+    return Path(__file__).resolve().parent / "output"
 
 
 def main() -> None:
-    # Guard the gate the sealed scorer enforces: 1 to 180 characters,
-    # one line, not only whitespace.
-    assert 1 <= len(ENTRY_LINE) <= 180, "entry line outside 1-180 chars"
-    assert "\n" not in ENTRY_LINE.strip(), "entry line must be a single line"
-    assert ENTRY_LINE.strip(), "entry line must not be blank"
+    line = ENTRY_LINE
+    assert 1 <= len(line) <= 180, "entry line must be 1-180 characters"
+    assert "\n" not in line and "\r" not in line, "entry must be one line"
+    assert line.strip(), "entry must not be only whitespace"
 
-    # Outputs must be readable by every user: umask 022, files 0644.
     os.umask(0o022)
     out_dir = output_dir()
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(ENTRY_LINE)
-    os.chmod(path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH)
-    # Post-write verification: what the grader reads must be exactly the
-    # intended line — one line, 1-180 chars, no trailing newline.
-    with open(path, "r", encoding="utf-8", newline="") as f:
-        written = f.read()
-    assert written == ENTRY_LINE, "written output differs from entry line"
-    assert "\r" not in written, "output must not contain carriage returns"
-    print(ENTRY_LINE)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / "entry.txt"
+    target.write_text(line, encoding="utf-8", newline="")
+    os.chmod(target, 0o644)
+
+    # Post-write verification: re-read what landed on disk and confirm
+    # it is byte-identical to the entry line, with no carriage returns.
+    written = target.read_bytes().decode("utf-8")
+    assert written == line, "entry.txt does not match ENTRY_LINE"
+    assert "\r" not in written, "entry.txt must not contain carriage returns"
+    assert not written.endswith("\n"), "entry.txt must have no trailing newline"
 
 
 if __name__ == "__main__":
